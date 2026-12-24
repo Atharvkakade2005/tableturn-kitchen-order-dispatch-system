@@ -16,7 +16,7 @@ Mirrored from **TableTurn System Design Document v1.4 (`LV/DEL/SDD/2026-144`)** 
 | **C-06** | Rider delay >15 min marks hot items `re-heat` (not recook); >30 min Shift Lead decides. | Ananya #4 | Protects food temperature without unnecessary recook waste. |
 | **C-07** | Sold-out status is kept **per kitchen** (HSR Layout vs. Whitefield independent). | Ananya #3 | Prevents HSR biryani stockout from hiding Whitefield biryani. |
 | **C-08** | When two app prices differ, use the higher price temporarily; Harish Prabhu corrects later. | Ananya #5 | Prevents selling below app price while preserving audit trail. |
-| **C-09** | **CR-01 Governance (Plan of Record):** Joseph D'Souza is the nutrition source; less-oil variants are deferred past 1 Jan 2027. Recorded under these exact names: **"24 December deadline"** (kcal/protein due 24 Dec 2026), **"25 December report"** (Go/No-Go report of all 15 dishes due 25 Dec 2026), and **"partial-launch rule"** (only `READY` dishes go live on 1 Jan 2027; unverified stay `HIDDEN`; 0 READY = Bowlful Fit held, 3 baseline brands go live either way) — **with the written-clearance rule attached:** a dish moves to `READY` only when every open blocker's single named owner clears it in writing (kcal/protein & VEG/NV: Joseph D'Souza; blank pkg, `LIVE=N`, `0:12` prep: Ananya Rao; app=own ₹209 & ext SKU: Harish Prabhu). | CR-01 Thread (21 Dec) | Protects nutrition, VEG/NV, packaging & price accuracy; protects 5 Jan 2027 rider handover. |
+| **C-09** | **CR-01 Governance (Plan of Record):** **A dish goes READY only with the named owner's written sign-off, and nothing else.** Joseph D'Souza is the nutrition source; less-oil variants are deferred past 1 Jan 2027. Recorded under these exact names, all carrying that single rule: **"24 December deadline"** (kcal/protein due 24 Dec 2026), **"25 December report"** (Go/No-Go report of all 15 dishes due 25 Dec 2026), and **"partial-launch rule"** (only `READY` dishes go live on 1 Jan 2027; unverified stay `HIDDEN`; 0 READY = Bowlful Fit held, 3 baseline brands go live either way). Owners: kcal/protein & VEG/NV = Joseph D'Souza; blank pkg, `LIVE=N`, `0:12` prep = Ananya Rao; app=own ₹209 & duplicate SKU = Harish Prabhu. | CR-01 Thread (24 Dec) | Protects nutrition, VEG/NV, packaging & price accuracy; protects 5 Jan 2027 rider handover. |
 | **C-10** | **Combo Offers Deferred:** Do not build combo offers on brand pages before core acceptance; brand pages stay plain (brand name, colour, logo only). | Ananya Rao (21 Dec) | Protects agreed core scope (packing, handover, order screens). |
 
 ---
@@ -33,6 +33,18 @@ Mirrored from **TableTurn System Design Document v1.4 (`LV/DEL/SDD/2026-144`)** 
 | **A-06** | Only Shift Lead or Admin may unlock a 3-strike locked handover (audited). | Enforces BRD R19 security rule. |
 | **A-07** | Preserve supplied bag label & station slip layouts unchanged (masked code `**XX`). | Respects `Bowlful_document_formats.pdf` and prevents leaking full 4-digit codes. |
 | **A-08** | Multi-kitchen flag for `ADMIN`, `HEAD_CHEF`, `VIEWER`; operational roles locked to one kitchen. | Reconciles BRD R1 with BRD §6 role scope. |
+
+---
+
+## 4. Canonical Bowlful Fit (CR-01) Plan of Record (Exact Text — Mirrors SDD v1.4 §8.1 C-09 & §9.3)
+
+```text
+BOWLFUL FIT (CR-01) — FINAL PLAN OF RECORD
+Single Rule: A dish goes READY only with the named owner's written sign-off, and nothing else.
+1. 24 December deadline: Joseph D'Souza provides written kcal/protein sign-off for all 15 Bowlful Fit dishes (and VEG/NV sign-off for 5 dishes: BO102 Thai Green Curry, BO104, BO106, BO110, BO109) by 24 December 2026; Ananya Rao provides written sign-off for blank packaging codes (3 dishes: BO107, BO113, BO101), LIVE=N (5 dishes: BO107, BO115, BO106, BO110, BO103), and 0:12 prep (1 dish: BO105) by 24 December 2026; Harish Prabhu provides written sign-off for App=own Rs 209 (1 dish: BO109) and duplicate SKU confirmation (4 dishes: BO102 Paneer Makhani Rice, BO102 Thai Green Curry, BO103, BO114) by 24 December 2026. A dish goes READY only with the named owner's written sign-off, and nothing else.
+2. 25 December report: Formal Go/No-Go report on 25 December 2026 naming every one of the 15 Bowlful Fit dishes as READY or HIDDEN with the exact reason for every HIDDEN dish. Current count: 0 READY and 15 HIDDEN. A dish goes READY only with the named owner's written sign-off, and nothing else.
+3. partial-launch rule: On 1 January 2027, only READY Bowlful Fit dishes go live; any dish missing written sign-off stays HIDDEN; if 0 dishes are READY, Bowlful Fit is held (no empty page). Bowlful, WrapStreet, and Desi Dabba go live on 1 January 2027 whatever happens to Bowlful Fit. Less-oil variants are deferred past 1 January 2027. Rider handover remains 5 January 2027 (unaffected). A dish goes READY only with the named owner's written sign-off, and nothing else.
+```
 
 ---
 
