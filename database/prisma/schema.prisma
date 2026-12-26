@@ -1,0 +1,348 @@
+// TableTurn Phase 1 — Core Prisma Schema (SDD v1.4 LV/DEL/SDD/2026-144)
+// Shared by Team No 2: Mahi (multi-tenant/RBAC), Rinsha (menu loader), Atharv (orders/setup)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum StaffRole {
+  ADMIN
+  SHIFT_LEAD
+  ORDER_DESK
+  STATION
+  PACKER
+  HEAD_CHEF
+  VIEWER
+}
+
+enum VegStatus {
+  VEG
+  NON_VEG
+  EGG
+}
+
+enum OrderChannel {
+  COUNTER
+  CAPTAIN
+  TABLE_QR
+  ORDER_DESK
+  WEBSITE
+  PHONE
+  APP_1
+  APP_2
+}
+
+enum OrderStatus {
+  PLACED
+  IN_PREP
+  READY_TO_PACK
+  PACKED
+  HANDED_OVER
+  CANCELLED
+}
+
+enum CancellationReason {
+  GUEST
+  APP
+  ITEM_SOLD_OUT
+  KITCHEN_DELAY
+  OTHER
+}
+
+model Tenant {
+  id        String   @id @default(uuid())
+  slug      String   @unique
+  name      String
+  createdAt DateTime @default(now())
+
+  outlets  Outlet[]
+  brands   Brand[]
+  stations Station[]
+  users    User[]
+  orders   Order[]
+}
+
+model Outlet {
+  id        String   @id @default(uuid())
+  tenantId  String
+  slug      String
+  name      String
+  address   String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  tenant            Tenant                    @relation(fields: [tenantId], references: [id])
+  brandAvailability OutletBrandAvailability[]
+  baseAvailability  OutletBaseAvailability[]
+  menuPrices        OutletMenuItemPrice[]
+  users             User[]
+  orders            Order[]
+  kitchenTasks      KitchenTask[]
+
+  @@unique([tenantId, slug])
+  @@index([tenantId])
+}
+
+model Brand {
+  id        String   @id @default(uuid())
+  tenantId  String
+  slug      String
+  name      String
+  colorHex  String   @default("#0f2942")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  tenant            Tenant                    @relation(fields: [tenantId], references: [id])
+  menuItems         MenuItem[]
+  brandAvailability OutletBrandAvailability[]
+  orders            Order[]
+  orderItems        OrderItem[]
+
+  @@unique([tenantId, slug])
+  @@index([tenantId])
+}
+
+model OutletBrandAvailability {
+  id           String   @id @default(uuid())
+  tenantId     String
+  outletId     String
+  brandId      String
+  businessDate DateTime @db.Date
+  isPaused     Boolean  @default(false)
+  reason       String?
+  updatedAt    DateTime @updatedAt
+
+  outlet Outlet @relation(fields: [outletId], references: [id])
+  brand  Brand  @relation(fields: [brandId], references: [id])
+
+  @@unique([tenantId, outletId, brandId, businessDate])
+}
+
+model Station {
+  id            String   @id @default(uuid())
+  tenantId      String
+  canonicalName String
+  createdAt     DateTime @default(now())
+
+  tenant Tenant            @relation(fields: [tenantId], references: [id])
+  bases  BasePreparation[]
+  tasks  KitchenTask[]
+
+  @@unique([tenantId, canonicalName])
+}
+
+model BasePreparation {
+  id          String     @id @default(uuid())
+  tenantId    String
+  stationId   String
+  name        String
+  vegStatus   VegStatus?
+  batchSize   String?
+  holdingTime String?
+  createdAt   DateTime   @default(now())
+
+  station      Station                  @relation(fields: [stationId], references: [id])
+  menuLinks    MenuItemBase[]
+  availability OutletBaseAvailability[]
+  tasks        KitchenTask[]
+
+  @@index([tenantId, stationId])
+}
+
+model OutletBaseAvailability {
+  id        String   @id @default(uuid())
+  tenantId  String
+  outletId  String
+  baseId    String
+  isSoldOut Boolean  @default(false)
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+
+  outlet Outlet          @relation(fields: [outletId], references: [id])
+  base   BasePreparation @relation(fields: [baseId], references: [id])
+
+  @@unique([tenantId, outletId, baseId])
+}
+
+model MenuItem {
+  id                  String    @id @default(uuid()) // A-01: UUID PK; sku is non-unique
+  tenantId            String
+  brandId             String
+  sku                 String
+  name                String
+  vegStatus           VegStatus
+  ownPricePaise       Int
+  appPricePaise       Int?
+  prepTimeMin         Int
+  packagingCode       String?
+  isHot               Boolean   @default(true)
+  isLive              Boolean   @default(true)
+  // CR-01 Bowlful Fit nullable nutrition fields
+  caloriesKcal        Int?
+  proteinGrams        Float?
+  nutritionVerifiedBy String?
+  nutritionVerifiedAt DateTime?
+  createdAt           DateTime  @default(now())
+
+  brand        Brand                 @relation(fields: [brandId], references: [id])
+  bases        MenuItemBase[]
+  outletPrices OutletMenuItemPrice[]
+  orderItems   OrderItem[]
+
+  @@index([tenantId, sku])
+  @@index([tenantId, brandId])
+}
+
+model OutletMenuItemPrice {
+  id            String @id @default(uuid())
+  tenantId      String
+  outletId      String
+  menuItemId    String
+  ownPricePaise Int
+  appPricePaise Int?
+
+  outlet   Outlet   @relation(fields: [outletId], references: [id])
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id])
+
+  @@unique([tenantId, outletId, menuItemId])
+}
+
+model MenuItemBase {
+  id         String  @id @default(uuid())
+  menuItemId String
+  baseId     String
+  qtyNote    String?
+
+  menuItem MenuItem        @relation(fields: [menuItemId], references: [id])
+  base     BasePreparation @relation(fields: [baseId], references: [id])
+
+  @@unique([menuItemId, baseId])
+}
+
+model User {
+  id           String    @id @default(uuid())
+  tenantId     String
+  outletId     String?   // Null allowed for multi-kitchen ADMIN/HEAD_CHEF/VIEWER (A-08)
+  email        String    @unique
+  fullName     String
+  passwordHash String
+  role         StaffRole
+  multiKitchen Boolean   @default(false)
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id])
+  outlet Outlet? @relation(fields: [outletId], references: [id])
+
+  @@index([tenantId])
+}
+
+model Order {
+  id               String              @id @default(uuid())
+  tenantId         String
+  outletId         String
+  brandId          String              // C-02: brand recorded on both Order & OrderItem
+  channel          OrderChannel
+  status           OrderStatus         @default(PLACED)
+  tableCode        String?
+  appSource        String?
+  appOrderNumber   String?
+  idempotencyKey   String?
+  customerName     String?
+  handoverCode     String              // 4-digit code; label prints **XX only
+  subtotalPaise    Int
+  taxIncludedPaise Int                 @default(0)
+  totalPaise       Int
+  promisedReadyAt  DateTime
+  delayStatus      String              @default("ON_TIME")
+  cancelledReason  CancellationReason?
+  cancelledNote    String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id])
+  outlet           Outlet            @relation(fields: [outletId], references: [id])
+  brand            Brand             @relation(fields: [brandId], references: [id])
+  items            OrderItem[]
+  handoverAttempts HandoverAttempt[]
+
+  @@unique([tenantId, appSource, appOrderNumber])
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, outletId, status])
+  @@index([tenantId, brandId])
+}
+
+model OrderItem {
+  id             String    @id @default(uuid())
+  orderId        String
+  menuItemId     String
+  brandId        String    // C-02: immutable brand snapshot per line
+  itemName       String
+  qty            Int
+  portionLabel   String?
+  choicesJson    Json?
+  unitPricePaise Int
+  lineTotalPaise Int
+  vegStatus      VegStatus
+  packagingCode  String?
+  isHot          Boolean   @default(true)
+  reheatFlag     Boolean   @default(false)
+  packedAt       DateTime?
+
+  order    Order    @relation(fields: [orderId], references: [id])
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id])
+  brand    Brand    @relation(fields: [brandId], references: [id])
+
+  @@index([orderId])
+}
+
+model KitchenTask {
+  id                 String   @id @default(uuid())
+  tenantId           String
+  outletId           String
+  stationId          String
+  baseId             String
+  aggQty             Int
+  earliestPromisedAt DateTime
+  status             String   @default("PENDING")
+  createdAt          DateTime @default(now())
+
+  outlet  Outlet          @relation(fields: [outletId], references: [id])
+  station Station         @relation(fields: [stationId], references: [id])
+  base    BasePreparation @relation(fields: [baseId], references: [id])
+
+  @@index([tenantId, outletId, stationId, status])
+}
+
+model HandoverAttempt {
+  id          String   @id @default(uuid())
+  orderId     String
+  entered     String
+  matched     Boolean
+  isLocked    Boolean  @default(false)
+  actorId     String?
+  attemptedAt DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  tenantId   String
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String
+  beforeJson Json?
+  afterJson  Json?
+  createdAt  DateTime @default(now())
+
+  @@index([tenantId, entityType, entityId])
+}
