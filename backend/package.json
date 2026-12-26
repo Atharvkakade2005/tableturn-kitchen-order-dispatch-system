@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --import tsx --test tests/orderService.test.ts tests/kitchenEventLog.test.ts",
+    "test": "node --import tsx --test tests/orderService.test.ts tests/kitchenEventLog.test.ts tests/kitchenReconnect.test.ts",
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js"
