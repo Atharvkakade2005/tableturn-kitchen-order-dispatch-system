@@ -18,6 +18,8 @@ import {
   OrderStatus,
 } from "../types/order.js";
 
+import { KitchenEventLog } from "./kitchenEventLog.js";
+
 const APP_CHANNELS: ReadonlySet<OrderChannel> = new Set(["APP_1", "APP_2"]);
 const PACKING_BUFFER_MIN = 3; // BRD §11 #1: placedAt + MAX(item.prepTimeMin) + 3 min packing
 const CANCELLABLE_STATUSES: ReadonlySet<OrderStatus> = new Set([
@@ -45,6 +47,7 @@ export interface OrderServiceDependencies {
   menuItems?: CatalogMenuItem[];
   soldOutBases?: Array<{ outletId: string; baseId: string }>;
   pausedBrands?: Array<{ outletId: string; brandId: string }>;
+  eventLog?: KitchenEventLog;
   now?: () => Date;
 }
 
@@ -54,6 +57,7 @@ export class OrderService {
   private menuItems: Map<string, CatalogMenuItem>;
   private soldOutBases: Set<string>;
   private pausedBrands: Set<string>;
+  private eventLog?: KitchenEventLog;
   private orders: Map<string, OrderRecord> = new Map();
   private appOrderIndex: Map<string, string> = new Map();
   private idempotencyIndex: Map<string, string> = new Map();
@@ -70,6 +74,7 @@ export class OrderService {
     this.pausedBrands = new Set(
       (deps.pausedBrands ?? []).map((p) => `${p.outletId}::${p.brandId}`)
     );
+    this.eventLog = deps.eventLog;
     this.now = deps.now ?? (() => new Date());
   }
 
@@ -89,6 +94,14 @@ export class OrderService {
     const key = `${outletId}::${baseId}`;
     if (soldOut) this.soldOutBases.add(key);
     else this.soldOutBases.delete(key);
+    this.eventLog?.publish({
+      tenantId,
+      outletId,
+      stationId: null, // Broadcast to all stations in the outlet
+      type: "BASE_SOLD_OUT",
+      entityId: baseId,
+      payload: { baseId, soldOut },
+    });
   }
 
   public createOrder(input: CreateOrderInput): OrderRecord {
@@ -278,6 +291,21 @@ export class OrderService {
     if (record.idempotencyKey) {
       this.idempotencyIndex.set(`${input.tenantId}::${record.idempotencyKey}`, orderId);
     }
+    this.eventLog?.publish({
+      tenantId: input.tenantId,
+      outletId: outlet.id,
+      stationId: null,
+      type: "TASK_CREATED",
+      entityId: record.id,
+      payload: {
+        orderId: record.id,
+        orderNumber: record.orderNumber,
+        brandId: record.brandId,
+        channel: record.channel,
+        promisedReadyAt: record.promisedReadyAt,
+        itemCount: record.items.length,
+      },
+    });
     return record;
   }
 
@@ -322,6 +350,14 @@ export class OrderService {
     order.cancelledReason = reason;
     order.cancelledNote = note?.trim() || null;
     order.updatedAt = this.now().toISOString();
+    this.eventLog?.publish({
+      tenantId,
+      outletId: order.outletId,
+      stationId: null,
+      type: "ORDER_CANCELLED",
+      entityId: order.id,
+      payload: { orderNumber: order.orderNumber, reason, note: order.cancelledNote },
+    });
     return order;
   }
 
