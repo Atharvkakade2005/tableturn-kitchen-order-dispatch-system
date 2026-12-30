@@ -32,7 +32,7 @@ app.get("/health", (_req, res) => {
   });
 });
 
-app.use("/api/v1/orders", createOrdersRouter(orderService));
+app.use("/api/v1/orders", createOrdersRouter(orderService, kitchenEventLog));
 app.use("/api/v1/kitchen", createKitchenEventsRouter(kitchenEventLog));
 
 app.use((_req, res) => {

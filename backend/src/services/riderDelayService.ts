@@ -44,10 +44,16 @@ export function evaluateRiderDelay(
   const promisedMs = new Date(order.promisedReadyAt).getTime();
   const delayMinutes = Math.max(0, Math.floor((now.getTime() - promisedMs) / 60_000));
 
-  let newStatus: OrderRecord["delayStatus"] = "ON_TIME";
-  if (delayMinutes > ESCALATE_THRESHOLD_MIN) {
+  const rank: Record<OrderRecord["delayStatus"], number> = {
+    ON_TIME: 0,
+    REHEAT_DUE: 1,
+    SHIFT_LEAD_ESCALATED: 2,
+  };
+
+  let newStatus: OrderRecord["delayStatus"] = previousStatus;
+  if (delayMinutes > ESCALATE_THRESHOLD_MIN && rank[newStatus] < 2) {
     newStatus = "SHIFT_LEAD_ESCALATED";
-  } else if (delayMinutes > REHEAT_THRESHOLD_MIN) {
+  } else if (delayMinutes > REHEAT_THRESHOLD_MIN && rank[newStatus] < 1) {
     newStatus = "REHEAT_DUE";
   }
 
