@@ -163,7 +163,13 @@ Lists registered station tablets with `state` (`ONLINE`, `STALE`, `DISCONNECTED`
 ## 4. Daily Summary Reports API (`/api/v1/reports`)
 
 ### `GET /api/v1/reports/day?outletId=...&date=YYYY-MM-DD`
-Implements **BRD R23 / SDD v1.4 §6.5 & §10**. Returns per-kitchen totals and per-brand breakdowns (`orderCount`, `cancelledCount`, `lateOrdersCount`, `totalSalesPaise`, `salesByChannelPaise`, and `avgPromisedPrepMinutes`). Cross-tenant `outletId` returns `404`.
+Implements **BRD R23 / SDD v1.4 §6.5 & §10**. Returns per-kitchen totals, `isClosed` flag, and per-brand breakdowns (`orderCount`, `cancelledCount`, `lateOrdersCount`, `totalSalesPaise`, `salesByChannelPaise`, and `avgPromisedPrepMinutes`). Cross-tenant `outletId` returns `404`.
+
+### `GET /api/v1/reports/group/day?date=YYYY-MM-DD`
+Returns a group-level daily rollup combining **every kitchen/outlet** of the tenant with `allOutletsClosed` and aggregated channel/order/sales totals.
+
+### `POST /api/v1/reports/day/close`
+Freezes a kitchen's business day (`{ "outletId": "outlet-hsr", "date": "2027-01-01", "closedBy": "Ananya Rao" }`). Idempotent. Once closed, **new orders and cancellations for that `(tenantId, outletId, date)` return `409 DAY_CLOSED`**, guaranteeing closed-day immutability.
 
 ---
 

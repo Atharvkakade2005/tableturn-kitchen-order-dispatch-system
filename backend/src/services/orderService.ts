@@ -61,6 +61,7 @@ export class OrderService {
   private orders: Map<string, OrderRecord> = new Map();
   private appOrderIndex: Map<string, string> = new Map();
   private idempotencyIndex: Map<string, string> = new Map();
+  private closedDays: Map<string, { closedAt: string; closedBy: string | null }> = new Map();
   private orderSeq = 1000;
   private now: () => Date;
 
@@ -104,6 +105,57 @@ export class OrderService {
     });
   }
 
+  public isDayClosed(tenantId: string, outletId: string, date: string): boolean {
+    return this.closedDays.has(`${tenantId}::${outletId}::${date}`);
+  }
+
+  public closeDay(
+    tenantId: string,
+    outletId: string,
+    date: string,
+    closedBy?: string | null
+  ): {
+    tenantId: string;
+    outletId: string;
+    date: string;
+    isClosed: true;
+    alreadyClosed: boolean;
+    closedAt: string;
+    closedBy: string | null;
+  } {
+    const outlet = this.outlets.get(outletId);
+    if (!outlet || outlet.tenantId !== tenantId) {
+      throw new AppError(404, "OUTLET_NOT_FOUND", "Outlet not found.");
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      throw new AppError(400, "INVALID_DATE", "date must be in YYYY-MM-DD format.");
+    }
+    const key = `${tenantId}::${outletId}::${date}`;
+    const existing = this.closedDays.get(key);
+    if (existing) {
+      return {
+        tenantId,
+        outletId,
+        date,
+        isClosed: true,
+        alreadyClosed: true,
+        closedAt: existing.closedAt,
+        closedBy: existing.closedBy,
+      };
+    }
+    const meta = { closedAt: this.now().toISOString(), closedBy: closedBy?.trim() || null };
+    this.closedDays.set(key, meta);
+    return {
+      tenantId,
+      outletId,
+      date,
+      isClosed: true,
+      alreadyClosed: false,
+      closedAt: meta.closedAt,
+      closedBy: meta.closedBy,
+    };
+  }
+
   public createOrder(input: CreateOrderInput): OrderRecord {
     // 1. Multi-tenant isolation: cross-tenant lookups return 404 (never 403)
     const outlet = this.outlets.get(input.outletId);
@@ -124,7 +176,15 @@ export class OrderService {
       }
     }
 
-    // 3. Brand-day pause check (BRD R2)
+    // 3. Brand-day pause check (BRD R2) & closed-day freeze check (Week 4 immutability)
+    const businessDate = this.now().toISOString().slice(0, 10);
+    if (this.isDayClosed(input.tenantId, input.outletId, businessDate)) {
+      throw new AppError(
+        409,
+        "DAY_CLOSED",
+        `${outlet.name} business day ${businessDate} is closed and cannot accept new orders.`
+      );
+    }
     if (this.pausedBrands.has(`${input.outletId}::${input.brandId}`)) {
       throw new AppError(409, "BRAND_PAUSED", `${brand.name} is paused at ${outlet.name} for today.`);
     }
@@ -340,6 +400,14 @@ export class OrderService {
     note?: string
   ): OrderRecord {
     const order = this.getOrder(tenantId, orderId);
+    const businessDate = order.createdAt.slice(0, 10);
+    if (this.isDayClosed(tenantId, order.outletId, businessDate)) {
+      throw new AppError(
+        409,
+        "DAY_CLOSED",
+        `Business day ${businessDate} is closed; order ${order.orderNumber} cannot be modified.`
+      );
+    }
     if (!CANCELLABLE_STATUSES.has(order.status)) {
       throw new AppError(409, "ILLEGAL_STATE_TRANSITION", `Cannot cancel order in state ${order.status}.`);
     }
