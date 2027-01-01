@@ -160,7 +160,14 @@ Lists registered station tablets with `state` (`ONLINE`, `STALE`, `DISCONNECTED`
 
 ---
 
-## 4. Error Format & Status Codes
+## 4. Daily Summary Reports API (`/api/v1/reports`)
+
+### `GET /api/v1/reports/day?outletId=...&date=YYYY-MM-DD`
+Implements **BRD R23 / SDD v1.4 §6.5 & §10**. Returns per-kitchen totals and per-brand breakdowns (`orderCount`, `cancelledCount`, `lateOrdersCount`, `totalSalesPaise`, `salesByChannelPaise`, and `avgPromisedPrepMinutes`). Cross-tenant `outletId` returns `404`.
+
+---
+
+## 5. Error Format & Status Codes
 ```json
 {
   "error": {

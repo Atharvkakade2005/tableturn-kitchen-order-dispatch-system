@@ -2,6 +2,7 @@ import express, { NextFunction, Request, Response } from "express";
 import { SEED_OUTLETS } from "./data/seedCatalog.js";
 import { createKitchenEventsRouter } from "./routes/kitchenEvents.js";
 import { createOrdersRouter } from "./routes/orders.js";
+import { createReportsRouter } from "./routes/reports.js";
 import { KitchenEventLog } from "./services/kitchenEventLog.js";
 import { OrderService } from "./services/orderService.js";
 import { AppError } from "./types/order.js";
@@ -34,6 +35,7 @@ app.get("/health", (_req, res) => {
 
 app.use("/api/v1/orders", createOrdersRouter(orderService, kitchenEventLog));
 app.use("/api/v1/kitchen", createKitchenEventsRouter(kitchenEventLog));
+app.use("/api/v1/reports", createReportsRouter(orderService));
 
 app.use((_req, res) => {
   res.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found." } });
