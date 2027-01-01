@@ -2,6 +2,13 @@
 
 Kitchen Order and Dispatch Management System built for **Bowlful Kitchens Pvt. Ltd., Bengaluru** (HSR Layout & Whitefield) by **Team No 2 — LogicVeda**.
 
+## Live Deployment (Render)
+- **Frontend UI:** https://tableturn-frontend-urk1.onrender.com
+- **Backend API Health Check:** https://tableturn-backend-4l1t.onrender.com/health
+- **Project Report PDF:** https://drive.google.com/file/d/1_R9pdoxAYWK-L5QiLv4wr4gTVd6pnitk/view?usp=sharing
+
+*(Note: Render free tier may take ~30–50 seconds to wake up on the first request after inactivity.)*
+
 ## Technology Stack
 - **Frontend:** React 18 + TypeScript 7 + Vite 8 + `oxlint`
 - **Backend:** Node.js 22 + Express 5 + TypeScript (ESM / NodeNext)
