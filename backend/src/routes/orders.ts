@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { DEFAULT_TENANT_ID } from "../data/seedCatalog.js";
+import { KitchenEventLog } from "../services/kitchenEventLog.js";
 import { OrderService } from "../services/orderService.js";
+import { evaluateRiderDelay } from "../services/riderDelayService.js";
 import {
   AppError,
   CancellationReason,
@@ -71,7 +73,10 @@ function parseItems(raw: unknown): OrderItemInput[] {
   });
 }
 
-export function createOrdersRouter(orderService: OrderService): Router {
+export function createOrdersRouter(
+  orderService: OrderService,
+  eventLog?: KitchenEventLog
+): Router {
   const router = Router();
 
   router.get("/catalog/sample", (req, res) => {
@@ -125,6 +130,17 @@ export function createOrdersRouter(orderService: OrderService): Router {
     res.json({ count: orders.length, orders });
   });
 
+  router.get("/delayed", (req, res) => {
+    const tenantId = resolveTenantId(req.headers["x-tenant-id"]);
+    const outletId = typeof req.query.outletId === "string" ? req.query.outletId : undefined;
+    const delayed = orderService
+      .listOrders(tenantId, { outletId })
+      .filter((o) => o.status !== "CANCELLED" && o.status !== "HANDED_OVER")
+      .map((order) => ({ order, evaluation: evaluateRiderDelay(order, new Date(), eventLog) }))
+      .filter((entry) => entry.evaluation.newStatus !== "ON_TIME");
+    res.json({ count: delayed.length, orders: delayed });
+  });
+
   router.get("/:id", (req, res, next) => {
     try {
       const tenantId = resolveTenantId(req.headers["x-tenant-id"]);
@@ -152,6 +168,22 @@ export function createOrdersRouter(orderService: OrderService): Router {
         asOptionalString(body.note)
       );
       res.json(updated);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post("/:id/evaluate-delay", (req, res, next) => {
+    try {
+      const tenantId = resolveTenantId(req.headers["x-tenant-id"]);
+      const order = orderService.getOrder(tenantId, String(req.params.id));
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const asOf = typeof body.asOf === "string" ? new Date(body.asOf) : new Date();
+      if (Number.isNaN(asOf.getTime())) {
+        throw new AppError(400, "INVALID_AS_OF", "asOf must be a valid ISO timestamp.");
+      }
+      const evaluation = evaluateRiderDelay(order, asOf, eventLog);
+      res.json({ evaluation, order });
     } catch (err) {
       next(err);
     }

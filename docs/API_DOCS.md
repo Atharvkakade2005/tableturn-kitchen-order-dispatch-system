@@ -100,6 +100,12 @@ Cancels an order in `PLACED`, `IN_PREP`, `READY_TO_PACK`, or `PACKED`.
 Allowed `reason` enum: `GUEST`, `APP`, `ITEM_SOLD_OUT`, `KITCHEN_DELAY`, `OTHER` (`note` required for `OTHER`).  
 *Side effect:* Auto-publishes `ORDER_CANCELLED` to the outlet's kitchen event log.
 
+### `GET /api/v1/orders/delayed?outletId=...`
+Evaluates active orders against **C-06** rider-delay thresholds (`>15 min` = `REHEAT_DUE`, hot items only; `>30 min` = `SHIFT_LEAD_ESCALATED`, interim `P-04` Option A `promisedReadyAt`) and returns all delayed orders.
+
+### `POST /api/v1/orders/:id/evaluate-delay`
+Evaluates one order for rider delay (accepts optional `{ "asOf": "ISO-8601" }` for testing/demos). Returns `{ evaluation, order }`; emits `PROMISED_TIME_CHANGED` to `KitchenEventLog` whenever status or `reheatFlag` changes.
+
 ---
 
 ## 3. Kitchen Events & Reconnect Catch-Up API (`/api/v1/kitchen`)
