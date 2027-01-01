@@ -17,6 +17,7 @@ export interface DayReportResponse {
   outletId: string;
   outletName: string;
   date: string; // YYYY-MM-DD (UTC)
+  isClosed: boolean;
   totals: {
     orderCount: number;
     cancelledCount: number;
@@ -25,6 +26,14 @@ export interface DayReportResponse {
     salesByChannelPaise: Partial<Record<OrderChannel, number>>;
   };
   brands: BrandDaySummary[];
+}
+
+export interface GroupDayReportResponse {
+  tenantId: string;
+  date: string;
+  allOutletsClosed: boolean;
+  totals: DayReportResponse["totals"];
+  outlets: DayReportResponse[];
 }
 
 function isValidIsoDate(dateStr: string): boolean {
@@ -117,8 +126,52 @@ export function buildDayReport(
     outletId: outlet.id,
     outletName: outlet.name,
     date,
+    isClosed: orderService.isDayClosed(tenantId, outlet.id, date),
     totals,
     brands,
+  };
+}
+
+/**
+ * Group-level daily summary across all outlets of a tenant (Week 4 requirement).
+ */
+export function buildGroupDayReport(
+  orderService: OrderService,
+  tenantId: string,
+  date: string
+): GroupDayReportResponse {
+  if (!isValidIsoDate(date)) {
+    throw new AppError(400, "INVALID_DATE", "date must be in YYYY-MM-DD format.");
+  }
+
+  const catalog = orderService.getCatalog(tenantId);
+  const outlets = catalog.outlets.map((o) => buildDayReport(orderService, tenantId, o.id, date));
+
+  const totals: DayReportResponse["totals"] = {
+    orderCount: 0,
+    cancelledCount: 0,
+    lateOrdersCount: 0,
+    totalSalesPaise: 0,
+    salesByChannelPaise: {},
+  };
+
+  for (const report of outlets) {
+    totals.orderCount += report.totals.orderCount;
+    totals.cancelledCount += report.totals.cancelledCount;
+    totals.lateOrdersCount += report.totals.lateOrdersCount;
+    totals.totalSalesPaise += report.totals.totalSalesPaise;
+    for (const [channel, amount] of Object.entries(report.totals.salesByChannelPaise)) {
+      const ch = channel as OrderChannel;
+      totals.salesByChannelPaise[ch] = (totals.salesByChannelPaise[ch] ?? 0) + (amount ?? 0);
+    }
+  }
+
+  return {
+    tenantId,
+    date,
+    allOutletsClosed: outlets.length > 0 && outlets.every((o) => o.isClosed),
+    totals,
+    outlets,
   };
 }
 
